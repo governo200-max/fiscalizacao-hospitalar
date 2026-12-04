@@ -397,6 +397,9 @@ body.detail .mfab{bottom:calc(env(safe-area-inset-bottom,0px) + 88px)}
 .vchip small{font-weight:600;color:var(--mute);font-size:11.5px}
 .vnote{font-size:13px;color:var(--mute);margin:10px 2px 0}
 .vnote b{color:var(--ink)}
+.vagcount{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.vagcount span{font-size:13px;color:var(--mute);line-height:1.25}
+.vagcount b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
 .sumbar{background:var(--surf);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
 .sumbar b{font-size:20px;font-variant-numeric:tabular-nums}
 .sumbar .prog{margin:8px 0 6px}
@@ -842,7 +845,7 @@ async function importPdf(file){
   S.setorF=null;S.data.batch={fileName:file.name,importedAt:now,dataRef:dr,patients,vagos,qvazios:qv,done:[],drafts:{},ocr};
   S.data.vagosHist=(S.data.vagosHist||[]).filter(h=>!(h.arquivo===file.name&&h.dataRef===dr));S.data.vagosHist.push({id:uid(),arquivo:file.name,em:now,dataRef:dr,itens:vagos,quartos:qv});
   log('importacao',`${patients.length} paciente(s) e ${vagos.length} leito(s) sem paciente${ocr?' (OCR)':''}. Arquivo processado localmente e descartado.`);
-  S.busy=null;S.cur=null;S.fscreen='units';S.view=patients.length?'fisc':'inicio';await persist();render();scrollTo({top:0});const nS=groupBy(patients,x=>x.setor).length;if(patients.length)say(`Encontrei ${patients.length} paciente(s)${nS>1?` em ${nS} setores`:''}. ${vagos.length?` Os ${vagos.length} quartos disponíveis (leitos sem paciente) vão direto para o Excel.`:''} Toque em uma unidade para ver os pacientes dela.`,{timeout:9000});else say('Não consegui identificar pacientes neste PDF. Veja o texto lido logo abaixo e use "Adicionar paciente" para cadastrar manualmente.',{kind:'warn'});
+  S.busy=null;S.cur=null;S.fscreen='units';S.view=patients.length?'fisc':'inicio';await persist();render();scrollTo({top:0});const nS=groupBy(patients,x=>x.setor).length;if(patients.length)say(`Encontrei ${patients.length} paciente(s)${nS>1?` em ${nS} setores`:''}. ${vagos.length?` São ${vagos.length} leitos vagos e ${qv.length} quartos disponíveis (totalmente vazios); o detalhe por unidade vai para o Excel.`:''} Toque em uma unidade para ver os pacientes dela.`,{timeout:9000});else say('Não consegui identificar pacientes neste PDF. Veja o texto lido logo abaixo e use "Adicionar paciente" para cadastrar manualmente.',{kind:'warn'});
  }catch(e){console.error(e);S.busy=null;render();toast(/load/.test(e.message)?'Não foi possível carregar o leitor (verifique a conexão).':'Não foi possível ler este arquivo.')}
  finally{try{buf.fill(0)}catch(e){}buf=null}}
 function demo(){const P=[['Ana Beatriz Moura (fictício)','204','02','100231','Colecistectomia videolaparoscópica','01/12/2026','12/03/1978','Cirurgia geral'],['Carlos Eduardo Lins (fictício)','206','01','100488','Herniorrafia inguinal','01/12/2026','05/09/1964','Cirurgia geral'],['Helena Duarte Prado (fictício)','208','03','100512','Artroplastia total de joelho','02/12/2026','22/07/1955','Ortopedia'],['Marcos Vinícius Teles (fictício)','210','01','100697','Apendicectomia','02/12/2026','30/01/1996','Cirurgia geral'],['Regina Alves Couto (fictício)','212','02','100733','Histerectomia total abdominal','03/12/2026','14/11/1971','Ginecologia']];const SD=['ENFERMARIA - 2A','ENFERMARIA - 2A','UTI Adulto Tipo II Geral - UTI Adulto','ENFERMARIA - 3B','MATERNIDADE - 5AB'];
@@ -888,7 +891,7 @@ function cmpHtml(p,d){const q=(d.lq||'').trim(),l=(d.ll||'').trim();
  return same?`<div class="cmp ok">${ic('check')}<span>Confere com o relatório (Quarto ${esc(p.quarto)} · Leito ${esc(p.leito)})</span></div>`:`<div class="cmp bad">${ic('alert')}<span>Diferente do relatório: informado Quarto ${esc(p.quarto||'—')} · Leito ${esc(p.leito||'—')}</span></div>`}
 function stepHtml(d){const s2=!!d.situacao;return `<li class="done"><b>1</b> Identificação</li><li class="${s2?'done':'on'}"><b>2</b> Conferência</li><li class="${s2?'on':''}"><b>3</b> Revisão</li>`}
 function vUnits(){const b=S.data.batch;const L=unitList();
- const head=b?`<div class="sumbar"><div><b>${b.done.length}/${b.patients.length}</b> pacientes conferidos</div><div class="prog"><i style="width:${b.patients.length?b.done.length/b.patients.length*100:0}%"></i></div><small>${esc(b.fileName)}${b.dataRef?' · referência '+esc(b.dataRef):''}</small></div>`:
+ const head=b?`<div class="sumbar"><div><b>${b.done.length}/${b.patients.length}</b> pacientes conferidos</div><div class="prog"><i style="width:${b.patients.length?b.done.length/b.patients.length*100:0}%"></i></div><small>${esc(b.fileName)}${b.dataRef?' · referência '+esc(b.dataRef):''}</small>${b.vagos?`<div class="vagcount"><span><b>${b.vagos.length}</b> leitos vagos</span><span><b>${(b.qvazios||[]).length}</b> quartos disponíveis</span></div>`:''}</div>`:
   `<div class="card"><b style="display:block;margin-bottom:4px">Nenhum relatório importado</b><p class="sub" style="margin:0 0 12px">Importe o PDF do censo na aba Início. Os pacientes aparecem aqui, dentro de cada unidade.</p><button class="btn sm" style="width:100%" data-nav="inicio">${ic('upload')}Importar relatório</button></div>`;
  const g=new Map();for(const u of L){const ci=catOf(u.k);if(!g.has(ci))g.set(ci,[]);g.get(ci).push(u)}
  const V=(b&&b.vagos)||[],Q=(b&&b.qvazios)||[];
@@ -948,6 +951,7 @@ function vFisc(){const b=S.data.batch;let sc=S.fscreen||'units';
 function plistSheet(){S.view='fisc';S.fscreen=S.setorF!=null?'list':'units';closeSheet();render()}
 function vRel(){const c=counts();const pct=c.t?c.ok/c.t*100:0;
  return `${weekBanner()}
+ ${(()=>{const H=(S.data.vagosHist||[]);const h=H[H.length-1];return h?`<div class="sumbar" style="margin-bottom:16px"><div class="vagcount" style="margin:0;border:0;padding:0"><span><b>${h.itens.length}</b> leitos vagos</span><span><b>${h.quartos.length}</b> quartos disponíveis</span></div><small>Último relatório importado: ${esc(h.arquivo)}${h.dataRef?' · referência '+esc(h.dataRef):''}. O detalhe por unidade sai no Excel.</small></div>`:''})()}
  <section class="sec"><div class="hero" style="padding:16px"><div class="stats"><div class="stat"><b>${c.t}</b><span>Total</span></div><div class="stat"><b>${c.ok}</b><span><i class="dot" style="background:#5FC58C"></i>Conformes</span></div><div class="stat"><b>${c.bad}</b><span><i class="dot" style="background:#F08A84"></i>Não conf.</span></div></div>
  <div class="bar">${c.t?`<i style="width:${pct}%;background:#5FC58C"></i><i style="width:${100-pct}%;background:#F08A84"></i>`:''}</div></div></section>
  <section class="sec"><button class="btn" data-act="export" ${c.t||(S.data.vagosHist||[]).length?'':'disabled'}>${ic('dl')}EXPORTAR PARA EXCEL</button></section>
@@ -1072,19 +1076,20 @@ async function exportXlsx(){closeSheet();const rs=[...S.data.records].sort((a,b)
   footer(ws)}
  // 3) Leitos sem paciente (por documento importado na semana)
  const HV=(S.data.vagosHist||[]).slice().sort((a,b)=>a.em.localeCompare(b.em));
- if(HV.length){const wv=wb.addWorksheet('Quartos disponíveis');const VC=[['Tópico',v=>catName(catOf(v.setor||'')),16],['Unidade',v=>unitName(v.setor||'__none'),22],['Ala / lado',v=>alaTxt(ala(v)),22],['Quarto',v=>v.quarto,9,'c'],['Leito',v=>{const a=ala(v);return a?a.num:v.leito},10,'c'],['Identificação (mapa)',v=>bedId(v),15,'c'],['Situação',v=>v.sit,14,'c']];
+ if(HV.length){const wv=wb.addWorksheet('Leitos vagos e quartos');const VC=[['Tópico',v=>catName(catOf(v.setor||'')),16],['Unidade',v=>unitName(v.setor||'__none'),22],['Ala / lado',v=>alaTxt(ala(v)),22],['Quarto',v=>v.quarto,9,'c'],['Leito',v=>{const a=ala(v);return a?a.num:v.leito},10,'c'],['Identificação (mapa)',v=>bedId(v),15,'c'],['Situação',v=>v.sit,14,'c']];
   VC.forEach((c,i)=>wv.getColumn(i+1).width=c[2]);
   for(const h of HV){
-   const t=wv.addRow(['QUARTOS DISPONÍVEIS','',h.itens.length]);wv.mergeCells(t.number,1,t.number,2);t.height=40;
-   t.getCell(1).font={bold:true,size:16,color:{argb:'FF3C2F3A'}};t.getCell(1).alignment={vertical:'middle',indent:1};t.getCell(3).font={bold:true,size:24,color:{argb:'FF3C2F3A'}};t.getCell(3).alignment={vertical:'middle',horizontal:'center'};
-   [1,2,3].forEach(i=>{t.getCell(i).fill=fillOf('FFEFCFC1');t.getCell(i).border=BOX});
+   const big=(label,n,argb)=>{const t=wv.addRow([label,'',n]);wv.mergeCells(t.number,1,t.number,2);t.height=36;
+    t.getCell(1).font={bold:true,size:15,color:{argb:'FF3C2F3A'}};t.getCell(1).alignment={vertical:'middle',indent:1,wrapText:true};t.getCell(3).font={bold:true,size:22,color:{argb:'FF3C2F3A'}};t.getCell(3).alignment={vertical:'middle',horizontal:'center'};
+    [1,2,3].forEach(i=>{t.getCell(i).fill=fillOf(argb);t.getCell(i).border=BOX})};
+   big('LEITOS VAGOS',h.itens.length,'FFEFCFC1');big('QUARTOS DISPONÍVEIS (totalmente vazios)',h.quartos.length,'FFF6EAE3');
    const info=wv.addRow([`Documento: ${h.arquivo}${h.dataRef?' · referência '+h.dataRef:''} · importado em ${fmtD(h.em)} ${fmtT(h.em)}`]);wv.mergeCells(info.number,1,info.number,VC.length);info.getCell(1).font={italic:true,color:{argb:'FF7A6170'}};
-   wv.addRow([]);head(wv,[['Tópico'],['Unidade'],['Quartos disponíveis']]);
+   wv.addRow([]);head(wv,[['Tópico'],['Unidade'],['Leitos vagos'],['Quartos disponíveis'],['Quartos (nº)']]);
    const gu=new Map();for(const v of h.itens){const k=v.setor||'__none';if(!gu.has(k))gu.set(k,[]);gu.get(k).push(v)}
    const us=[...gu.entries()].sort((x,y)=>catOf(x[0]==='__none'?'':x[0])-catOf(y[0]==='__none'?'':y[0])||unitName(x[0]).localeCompare(unitName(y[0]),'pt',{numeric:true}));
-   us.forEach(([k,l],i)=>{const row=wv.addRow([catName(catOf(k==='__none'?'':k)),unitName(k),l.length]);row.eachCell({includeEmpty:true},(x,cn)=>{x.border=BOX;if(cn===3)x.alignment={horizontal:'center'};if(i%2===1)x.fill=fillOf('FFFBF5F1')})});
-   const tr=wv.addRow(['TOTAL','',h.itens.length]);tr.eachCell({includeEmpty:true},(x,cn)=>{x.border=BOX;x.font={bold:true};x.fill=fillOf('FFF6EAE3');if(cn===3)x.alignment={horizontal:'center'}});
-   wv.addRow([]);band(wv,VC.length,'   Lista dos quartos/leitos disponíveis','FFFBF5F1');head(wv,VC);
+   us.forEach(([k,l],i)=>{const q=h.quartos.filter(x=>SKEY(x.setor)===SKEY(k));const row=wv.addRow([catName(catOf(k==='__none'?'':k)),unitName(k),l.length,q.length,q.map(x=>x.quarto).join(', ')]);row.eachCell({includeEmpty:true},(x,cn)=>{x.border=BOX;x.alignment={horizontal:cn===3||cn===4?'center':'left',wrapText:cn===5};if(i%2===1)x.fill=fillOf('FFFBF5F1')})});
+   const tr=wv.addRow(['TOTAL','',h.itens.length,h.quartos.length,'']);tr.eachCell({includeEmpty:true},(x,cn)=>{x.border=BOX;x.font={bold:true};x.fill=fillOf('FFF6EAE3');if(cn===3||cn===4)x.alignment={horizontal:'center'}});
+   wv.addRow([]);band(wv,VC.length,'   Lista dos leitos vagos','FFFBF5F1');head(wv,VC);
    h.itens.slice().sort((a,b)=>catOf(a.setor||'')-catOf(b.setor||'')||unitName(a.setor||'__none').localeCompare(unitName(b.setor||'__none'),'pt',{numeric:true})||cmpP(a,b)).forEach((v,i)=>line(wv,VC,v,i%2===1));
    wv.addRow([]);wv.addRow([])}
   footer(wv)}
@@ -1097,8 +1102,8 @@ async function exportXlsx(){closeSheet();const rs=[...S.data.records].sort((a,b)
  for(const [ci,list] of [...cats.entries()].sort((x,y)=>x[0]-y[0])){const units=new Map();for(const r of list){const k=uKey(r);if(!units.has(k))units.set(k,[]);units.get(k).push(r)}
   for(const [k,ul] of units){if(ul.some(x=>ala(x.p))){const ag=new Map();for(const x of ul){const t=alaTxt(ala(x.p))||'Outros leitos';if(!ag.has(t))ag.set(t,[]);ag.get(t).push(x)}for(const [t,al] of ag)sumRow(catName(ci),`${unitName(k)} — ${t}`,al)}else sumRow(catName(ci),unitName(k),ul)}sumRow(`Total ${catName(ci)}`,'',list,'FFF6EAE3',true)}
  sumRow('TOTAL GERAL','',rs,'FFEFCFC1',true);
- if(HV.length){sm.addRow([]);head(sm,[['Quartos disponíveis'],['Documento'],['Total disponível'],['Importado em']]);
-  HV.forEach((h,i)=>{const row=sm.addRow([`Documento ${i+1}`,h.arquivo+(h.dataRef?' (ref. '+h.dataRef+')':''),h.itens.length,`${fmtD(h.em)} ${fmtT(h.em)}`]);row.eachCell({includeEmpty:true},(x,cn)=>{x.border=BOX;if(cn>2)x.alignment={horizontal:'center'}});row.getCell(3).font={bold:true}})}
+ if(HV.length){sm.addRow([]);head(sm,[['Leitos vagos e quartos'],['Documento'],['Leitos vagos'],['Quartos disponíveis'],['Importado em']]);
+  HV.forEach((h,i)=>{const row=sm.addRow([`Documento ${i+1}`,h.arquivo+(h.dataRef?' (ref. '+h.dataRef+')':''),h.itens.length,h.quartos.length,`${fmtD(h.em)} ${fmtT(h.em)}`]);row.eachCell({includeEmpty:true},(x,cn)=>{x.border=BOX;if(cn>2)x.alignment={horizontal:'center'}});row.getCell(3).font={bold:true}})}
  footer(sm);
  wb.views=[{activeTab:0}];
  const buf=await wb.xlsx.writeBuffer();const ws0=weekStart(),we0=new Date(weekEnd()-1);const fn=`fiscalizacao_semana_${ymd(ws0)}_a_${ymd(we0)}.xlsx`;
