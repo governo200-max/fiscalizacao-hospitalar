@@ -1049,6 +1049,9 @@ async function exportXlsx(){closeSheet();const rs=[...S.data.records].sort((a,b)
  try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js')}catch(e){toast('Não foi possível carregar o gerador de Excel.');return}
  const wb=new ExcelJS.Workbook();wb.creator='Fiscalização Hospitalar';wb.created=new Date();wb.subject='CONFIDENCIAL — dados pessoais e de saúde';
  const uKey=r=>r.p.setor||'__none';
+ const LV=(()=>{const H=(S.data.vagosHist||[]).slice().sort((a,b)=>a.em.localeCompare(b.em));return H[H.length-1]||null})();
+ const vqOf=k=>{if(!LV)return null;const m=x=>k==='__none'?!x.setor:SKEY(x.setor)===SKEY(k);return {v:LV.itens.filter(m).length,q:LV.quartos.filter(m).length}};
+ const vqTxt=k=>{const o=vqOf(k);return o?` · ${o.v} leito(s) vago(s) · ${o.q} quarto(s) disponível(is)`:''};
  rs.sort((a,b)=>catOf(a.p.setor||'')-catOf(b.p.setor||'')||unitName(uKey(a)).localeCompare(unitName(uKey(b)),'pt',{numeric:true})||cmpP(a.p,b.p)||a.em.localeCompare(b.em));
  const has=k=>rs.some(r=>r.p[k]);
  const ALL=[['Tópico',r=>catName(catOf(r.p.setor||'')),16],['Unidade',r=>unitName(uKey(r)),17],...(rs.some(r=>ala(r.p))?[['Ala / lado',r=>alaTxt(ala(r.p)),22]]:[]),['Quarto',r=>r.p.quarto,9,'c'],['Leito',r=>{const a=ala(r.p);return a?a.num:r.p.leito},10,'c'],['Nome completo do paciente',r=>r.p.nome,34,'w'],
@@ -1065,13 +1068,21 @@ async function exportXlsx(){closeSheet();const rs=[...S.data.records].sort((a,b)
  const footer=ws=>{ws.headerFooter={oddHeader:'&C&B CONFIDENCIAL — uso restrito à fiscalização hospitalar',oddFooter:'&LGerado por '+S.user.name.replace(/&/g,'&&')+'&RPágina &P de &N'};ws.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}};
  // 1) Todas as unidades (lista corrida com filtros)
  const wa=wb.addWorksheet('Todas as unidades',{views:[{state:'frozen',ySplit:1}]});ALL.forEach((c,i)=>wa.getColumn(i+1).width=c[2]);head(wa,ALL);rs.forEach((r,i)=>line(wa,ALL,r,i%2===1));
- wa.autoFilter={from:{row:1,column:1},to:{row:rs.length+1,column:ALL.length}};footer(wa);
+ wa.autoFilter={from:{row:1,column:1},to:{row:rs.length+1,column:ALL.length}};
+ if(LV){wa.addRow([]);wa.addRow([]);
+  band(wa,ALL.length,`QUARTOS DISPONÍVEIS: ${LV.quartos.length}   ·   LEITOS VAGOS: ${LV.itens.length}`,'FFEFCFC1',14);
+  const inf=wa.addRow([`Documento: ${LV.arquivo}${LV.dataRef?' · referência '+LV.dataRef:''} · detalhe completo na aba "Leitos vagos e quartos"`]);wa.mergeCells(inf.number,1,inf.number,ALL.length);inf.getCell(1).font={italic:true,color:{argb:'FF7A6170'}};
+  const hh=wa.addRow(['Tópico','Unidade','Quartos disponíveis','Leitos vagos']);hh.eachCell(c=>{c.font={bold:true,color:{argb:'FFFBF0E9'}};c.fill=fillOf('FF3C2F3A');c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=BOX});hh.height=28;
+  const ks=[...new Set(LV.itens.map(v=>v.setor||'__none'))].sort((x,y)=>catOf(x==='__none'?'':x)-catOf(y==='__none'?'':y)||unitName(x).localeCompare(unitName(y),'pt',{numeric:true}));
+  ks.forEach((k,i)=>{const o=vqOf(k);const rw=wa.addRow([catName(catOf(k==='__none'?'':k)),unitName(k),o.q,o.v]);rw.eachCell({includeEmpty:true},(x,cn)=>{x.border=BOX;if(cn>2)x.alignment={horizontal:'center'};if(i%2===1)x.fill=fillOf('FFFBF5F1')})});
+  const tt=wa.addRow(['TOTAL','',LV.quartos.length,LV.itens.length]);tt.eachCell({includeEmpty:true},(x,cn)=>{x.border=BOX;x.font={bold:true};x.fill=fillOf('FFF6EAE3');if(cn>2)x.alignment={horizontal:'center'}})}
+ footer(wa);
  // 2) Uma aba por tópico (UTIs, Enfermarias, Maternidade...), com cada unidade separada
  const cats=new Map();for(const r of rs){const ci=catOf(r.p.setor||'');if(!cats.has(ci))cats.set(ci,[]);cats.get(ci).push(r)}
  for(const [ci,list] of [...cats.entries()].sort((x,y)=>x[0]-y[0])){const ws=wb.addWorksheet(catName(ci).slice(0,31));SUB.forEach((c,i)=>ws.getColumn(i+1).width=c[2]);
   band(ws,SUB.length,`${catName(ci).toUpperCase()} — ${conf(list)}`,'FFEFCFC1',14);
   const units=new Map();for(const r of list){const k=uKey(r);if(!units.has(k))units.set(k,[]);units.get(k).push(r)}
-  for(const [k,ul] of units){ws.addRow([]);band(ws,SUB.length,`${unitName(k)}${k!=='__none'&&setorCurto(k)!==k?' ('+k+')':''} — ${conf(ul)}`,'FFF6EAE3');
+  for(const [k,ul] of units){ws.addRow([]);band(ws,SUB.length,`${unitName(k)}${k!=='__none'&&setorCurto(k)!==k?' ('+k+')':''} — ${conf(ul)}${vqTxt(k)}`,'FFF6EAE3');
    if(ul.some(x=>ala(x.p))){const ag=new Map();for(const x of ul){const t=alaTxt(ala(x.p))||'Outros leitos';if(!ag.has(t))ag.set(t,[]);ag.get(t).push(x)}for(const [t,al] of ag){band(ws,SUB.length,`   ${t} — ${conf(al)}`,'FFFBF5F1');head(ws,SUB);al.forEach((x,i)=>line(ws,SUB,x,i%2===1))}}
    else{head(ws,SUB);ul.forEach((r,i)=>line(ws,SUB,r,i%2===1))}}
   footer(ws)}
@@ -1096,8 +1107,8 @@ async function exportXlsx(){closeSheet();const rs=[...S.data.records].sort((a,b)
   footer(wv)}
  // 4) Resumo por tópico e unidade
  const c=counts(),sm=wb.addWorksheet('Resumo');sm.columns=[{width:24},{width:30},{width:14},{width:14},{width:16}];
- [['DOCUMENTO CONFIDENCIAL','Uso restrito à fiscalização hospitalar autorizada. Proibido compartilhar fora dos canais institucionais.'],['Fiscal',S.user.name],['Dispositivo',DEVICE],['Semana',`${fmtD(weekStart())} a ${fmtD(new Date(weekEnd()-1))}`],['Retenção','Dados apagados do aplicativo ao fim da semana (domingo, 23:59)'],['Gerado em',`${fmtD(new Date())} ${fmtT(new Date())}`],['Total fiscalizado',c.t],['Nos conformes',c.ok],['Não conformes',c.bad]].forEach(r=>{const row=sm.addRow(r);sm.mergeCells(row.number,2,row.number,5);row.getCell(2).alignment={wrapText:true,horizontal:'left'}});
- sm.getColumn(1).font={bold:true};sm.getCell('A1').font={bold:true,color:{argb:'FF9B2C2C'}};sm.getRow(1).height=32;sm.getCell('B8').font={bold:true,color:{argb:'FF1E6B43'}};sm.getCell('B9').font={bold:true,color:{argb:'FF9B2C2C'}};
+ [['DOCUMENTO CONFIDENCIAL','Uso restrito à fiscalização hospitalar autorizada. Proibido compartilhar fora dos canais institucionais.'],['Fiscal',S.user.name],['Dispositivo',DEVICE],['Semana',`${fmtD(weekStart())} a ${fmtD(new Date(weekEnd()-1))}`],['Retenção','Dados apagados do aplicativo ao fim da semana (domingo, 23:59)'],['Gerado em',`${fmtD(new Date())} ${fmtT(new Date())}`],['Total fiscalizado',c.t],['Nos conformes',c.ok],['Não conformes',c.bad],['Quartos disponíveis',LV?LV.quartos.length:'—'],['Leitos vagos',LV?LV.itens.length:'—']].forEach(r=>{const row=sm.addRow(r);sm.mergeCells(row.number,2,row.number,5);row.getCell(2).alignment={wrapText:true,horizontal:'left'}});
+ sm.getColumn(1).font={bold:true};sm.getCell('A1').font={bold:true,color:{argb:'FF9B2C2C'}};sm.getRow(1).height=32;sm.getCell('B8').font={bold:true,color:{argb:'FF1E6B43'}};sm.getCell('B9').font={bold:true,color:{argb:'FF9B2C2C'}};sm.getCell('B10').font={bold:true,size:13,color:{argb:'FF3C2F3A'}};sm.getCell('B11').font={bold:true,size:13,color:{argb:'FF3C2F3A'}};sm.getCell('B10').alignment={horizontal:'left'};sm.getCell('B11').alignment={horizontal:'left'};
  sm.addRow([]);head(sm,[['Tópico'],['Unidade'],['Fiscalizados'],['Conformes'],['Não conformes']]);
  const sumRow=(a,b,l,argb,bold)=>{const ok=l.filter(x=>x.situacao==='conforme').length;const row=sm.addRow([a,b,l.length,ok,l.length-ok]);row.eachCell({includeEmpty:true},(x,cn)=>{x.border=BOX;if(cn>2)x.alignment={horizontal:'center'};if(argb)x.fill=fillOf(argb);if(bold)x.font={bold:true}});row.getCell(4).font={bold:true,color:{argb:'FF1E6B43'}};row.getCell(5).font={bold:true,color:{argb:'FF9B2C2C'}}};
  for(const [ci,list] of [...cats.entries()].sort((x,y)=>x[0]-y[0])){const units=new Map();for(const r of list){const k=uKey(r);if(!units.has(k))units.set(k,[]);units.get(k).push(r)}
