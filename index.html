@@ -397,6 +397,7 @@ body.detail .mfab{bottom:calc(env(safe-area-inset-bottom,0px) + 88px)}
 .vchip small{font-weight:600;color:var(--mute);font-size:11.5px}
 .vnote{font-size:13px;color:var(--mute);margin:10px 2px 0}
 .vnote b{color:var(--ink)}
+.row .rt small b.vg{display:inline;font-size:inherit;font-weight:700;color:var(--ink)}
 .vagcount{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .vagcount span{font-size:13px;color:var(--mute);line-height:1.25}
 .vagcount b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -866,7 +867,7 @@ const bedId=p=>p.quarto?`${p.quarto}-${p.leito||'?'}`:(p.leito||'—');
 const bedBox=p=>{const a=ala(p);return `<span class="bed"><b>${esc(bedId(p))}</b><small>${a?esc(a.nome.replace('UTI ','')+(a.lado?' '+a.lado:'')):'leito'}</small></span>`};
 function unitList(){const b=S.data.batch;const keys=new Map();SETORES.forEach(z=>keys.set(SKEY(z[0]),z[0]));
  if(b)b.patients.forEach(p=>{const k=p.setor?SKEY(p.setor):'__none';if(!keys.has(k))keys.set(k,p.setor||'__none')});
- return [...keys.values()].map(k=>{const ps=b?b.patients.filter(p=>k==='__none'?!p.setor:SKEY(p.setor)===SKEY(k)):[];const vs=b&&b.vagos?b.vagos.filter(v=>k==='__none'?!v.setor:SKEY(v.setor)===SKEY(k)).length:0;return {k,ps,vs,done:ps.filter(p=>b.done.includes(p.id)).length}})}
+ return [...keys.values()].map(k=>{const ps=b?b.patients.filter(p=>k==='__none'?!p.setor:SKEY(p.setor)===SKEY(k)):[];const vs=b&&b.vagos?b.vagos.filter(v=>k==='__none'?!v.setor:SKEY(v.setor)===SKEY(k)).length:0;const qs=b&&b.qvazios?b.qvazios.filter(x=>k==='__none'?!x.setor:SKEY(x.setor)===SKEY(k)).length:0;return {k,ps,vs,qs,done:ps.filter(p=>b.done.includes(p.id)).length}})}
 function vInicio(){const c=counts(),b=S.data.batch,pd=pending().length;const pct=c.t?c.ok/c.t*100:0;
  let imp='';
  if(S.busy){imp=`<div class="file">${ic('file')}<div style="flex:1"><b>${esc(S.busy.name)}</b><small id="busyMsg">${esc(S.busy.msg)}</small><div class="prog"><i id="busyBar" style="width:${S.busy.p*100}%"></i></div></div></div>`}
@@ -898,7 +899,7 @@ function vUnits(){const b=S.data.batch;const L=unitList();
  const vtop_unused=b?`<p class="sech"><span>Leitos sem paciente</span><span>${V.length} leito(s)</span></p><div class="group"><button class="row" id="vagosRow" data-act="vagos"><span class="uav" style="background:#E9E4E1">${ic('bed','width:24px;height:24px')}</span><span class="rt"><b>Leitos vazios</b><small>${V.length} leito(s) sem paciente · ${Q.length} quarto(s) totalmente vazio(s)</small></span><span class="rc"><b>${V.length}</b></span>${chev()}</button></div>`:'';
  return head+'<div id="units">'+[...g.entries()].sort((x,y)=>x[0]-y[0]).map(([ci,us])=>{const tp=us.reduce((t,u)=>t+u.ps.length,0);
   return `<p class="sech"><span>${catName(ci)}</span><span>${tp} paciente(s)</span></p><div class="group">${us.sort((x,y)=>unitName(x.k).localeCompare(unitName(y.k),'pt',{numeric:true})).map(u=>{const pn=u.ps.length-u.done;
-   return `<button class="row ${u.ps.length?'':'dim'}" data-act="unit" data-v="${esc(u.k)}"><span class="uav" style="background:${UCOL[Math.min(ci,UCOL.length-1)]}">${esc(codeOf(u.k))}</span><span class="rt"><b>${esc(unitName(u.k))}</b><small>${u.ps.length?`${u.ps.length} paciente(s) · ${pn?pn+' pendente(s)':'todos conferidos'}`:'Sem pacientes'}${!u.ps.length?' neste relatório':''}</small></span><span class="rc">${u.ps.length?(pn?`<b>${u.done}/${u.ps.length}</b>`:'<span class="tag ok">Concluída</span>'):''}</span>${chev()}</button>`}).join('')}</div>`}).join('')+'</div>'}
+   return `<button class="row ${u.ps.length||u.vs?'':'dim'}" data-act="unit" data-v="${esc(u.k)}"><span class="uav" style="background:${UCOL[Math.min(ci,UCOL.length-1)]}">${esc(codeOf(u.k))}</span><span class="rt"><b>${esc(unitName(u.k))}</b><small>${u.ps.length?`${u.ps.length} paciente(s) · ${pn?pn+' pendente(s)':'todos conferidos'}`:'Sem pacientes'}${u.vs?` · <b class="vg">${u.vs} leito(s) vago(s)</b>${u.qs?` · <b class="vg">${u.qs} quarto(s) disponível(is)</b>`:''}`:''}${!u.ps.length&&!u.vs?' neste relatório':''}</small></span><span class="rc">${u.ps.length?(pn?`<b>${u.done}/${u.ps.length}</b>`:'<span class="tag ok">Concluída</span>'):''}</span>${chev()}</button>`}).join('')}</div>`}).join('')+'</div>'}
 function listRows(){const b=S.data.batch;if(!b)return '';const q=fold((S.lq||'').trim());let ps=b.patients.filter(inSetor).sort(cmpP);
  if(S.lf==='pend')ps=ps.filter(p=>!b.done.includes(p.id));else if(S.lf==='feitos')ps=ps.filter(p=>b.done.includes(p.id));
  if(q)ps=ps.filter(p=>fold([p.nome,p.quarto,p.leito,p.prontuario].join(' ')).includes(q));
@@ -919,7 +920,7 @@ function vVagos(){const b=S.data.batch;const V=(b&&b.vagos)||[],Q=(b&&b.qvazios)
  return `<div class="sumbar"><div><b>${V.length}</b> leito(s) sem paciente</div><small>${Q.length} quarto(s) totalmente vazio(s) · ${esc(b.fileName)}${b.dataRef?' · referência '+esc(b.dataRef):''}</small></div>
  <div id="vlist">${units.map(([k,l])=>{const q=Q.filter(x=>SKEY(x.setor)===SKEY(k));return `<p class="sech"><span>${esc(unitName(k))}</span><span>${l.length} leito(s)${q.length?` · ${q.length} quarto(s)`:''}</span></p><div class="card">${vagoChips(l)}${q.length?`<p class="vnote">Quartos totalmente vazios: <b>${q.map(x=>esc(x.quarto)).join(', ')}</b></p>`:''}</div>`}).join('')}</div>`}
 function vList(){const b=S.data.batch;const all=b?b.patients.filter(inSetor):[];const dn=all.filter(p=>b.done.includes(p.id)).length;
- return `<div class="sumbar"><div><b>${dn}/${all.length}</b> conferidos</div><div class="prog"><i style="width:${all.length?dn/all.length*100:0}%"></i></div><small>${esc(S.setorF==='__none'?'Pacientes sem unidade identificada':S.setorF)}</small></div>
+ return `<div class="sumbar"><div><b>${dn}/${all.length}</b> conferidos</div><div class="prog"><i style="width:${all.length?dn/all.length*100:0}%"></i></div><small>${esc(S.setorF==='__none'?'Pacientes sem unidade identificada':S.setorF)}</small>${(()=>{if(!b||!b.vagos)return '';const m=x=>S.setorF==='__none'?!x.setor:SKEY(x.setor)===SKEY(S.setorF);const v=b.vagos.filter(m).length,q=(b.qvazios||[]).filter(m).length;return `<div class="vagcount"><span><b>${v}</b> leitos vagos</span><span><b>${q}</b> quartos disponíveis</span></div>`})()}</div>
  <div class="seg" role="group" aria-label="Filtro" style="margin-top:12px">${[['todos','Todos'],['pend','Pendentes'],['feitos','Conferidos']].map(([k,l])=>`<button aria-pressed="${(S.lf||'todos')===k}" data-act="lfilter" data-v="${k}">${l}</button>`).join('')}</div>
  ${all.length>6?`<div class="search">${ic('search')}<input class="inp" id="lq" type="search" placeholder="Buscar nome, quarto ou leito" value="${esc(S.lq||'')}" autocomplete="off"></div>`:''}
  <div id="plist">${listRows()}</div>
