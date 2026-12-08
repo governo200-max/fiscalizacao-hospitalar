@@ -1,6 +1,6 @@
 // Dados 100% FICTÍCIOS para demonstração. Nenhum dado real de paciente, servidor ou unidade.
 import bcrypt from 'bcryptjs';
-import { store, uid } from '../store.js';
+import { store, uid, defaultIntegration } from '../store.js';
 import { config } from '../config.js';
 
 // PRNG determinístico (os números do demo são sempre os mesmos).
@@ -175,14 +175,7 @@ export function seed() {
   }));
 
   /* ---- Integração GMUS: começa NÃO configurada ---- */
-  store.integration = {
-    mode: 'demo',             // 'demo' | 'rest'
-    baseUrl: '', authType: 'bearer', secretEnc: null, secretHint: null,
-    autoSync: false, intervalMin: 60, lastSyncAt: null, lastSyncStatus: null,
-    entities: { unidades: true, setores: true, leitos: true, ocupacao: true, pacientes: false },
-    endpoints: { unidades: '/unidades', leitos: '/leitos', ocupacao: '/ocupacao' },
-    verified: false,
-  };
+  store.integration = defaultIntegration('demo');
   store.syncLog = [];
   return config.demoMode;
 }

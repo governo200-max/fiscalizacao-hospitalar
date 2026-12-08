@@ -27,9 +27,12 @@ Contas de demonstração (senha `Sigrus@Demo2026`): `admin@`, `gestor@`, `fiscal
 | Integração GMUS | `backend/src/integration/gmus` | conectores (`demo`, `rest`), importação CSV/XLSX, sincronização |
 | Banco | `database/schema.sql` | PostgreSQL 14+ (validado no PG 16) |
 
-**Limitação importante:** o demonstrativo guarda os dados **em memória** (reiniciar zera). O esquema PostgreSQL
-já está pronto e validado, mas a camada `backend/src/store.js` ainda precisa ser trocada por repositórios SQL
-(`DATABASE_URL`) antes de uso real.
+**Persistência:** sem `DATABASE_URL` os dados ficam em memória (modo demonstração). Com `DATABASE_URL` o app grava no
+PostgreSQL (tabela `sigrus_entidades`, criada sozinha; só o que mudou, a cada ~2 s, e ao encerrar) e recarrega ao iniciar.
+`SIGRUS_DEMO=0` inicia **sem dados fictícios** (só um administrador inicial). `database/schema.sql` é o esquema relacional de
+referência para relatórios/BI futuros; não é usado pelo app hoje.
+
+**Instalação em PC Windows com Tailscale:** `docs/INSTALACAO_WINDOWS.md`.
 
 ## Módulos
 Painel · Leitos · Fiscalização (mobile) · Relatórios · Assistente IA · Integração GMUS · Usuários · Segurança/auditoria.

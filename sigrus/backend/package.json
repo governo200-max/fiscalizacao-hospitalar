@@ -6,9 +6,10 @@
   "type": "module",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "test": "node --test test/*.test.js"
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --env-file-if-exists=.env --watch src/server.js",
+    "test": "node --test test/*.test.js",
+    "gen-keys": "node -e \"const c=require('crypto');console.log('JWT_SECRET='+c.randomBytes(48).toString('hex'));console.log('DATA_ENCRYPTION_KEY='+c.randomBytes(32).toString('hex'))\""
   },
   "engines": {
     "node": ">=20"
@@ -21,6 +22,7 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
-    "pdfkit": "^0.21.0"
+    "pdfkit": "^0.21.0",
+    "pg": "^8.23.1"
   }
 }

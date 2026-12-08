@@ -8,6 +8,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   const [sessionMinutes, setSessionMinutes] = useState(20);
+  const [demo, setDemo] = useState(true);
   const [idleLeft, setIdleLeft] = useState(null); // segundos restantes quando < 60
   const [notice, setNotice] = useState('');
   const lastActivity = useRef(Date.now());
@@ -17,12 +18,12 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!getToken()) { setReady(true); return; }
-    api.get('/auth/me').then((r) => { setUser(r.user); setSessionMinutes(r.sessionMinutes); }).catch(() => setToken(null)).finally(() => setReady(true));
+    api.get('/auth/me').then((r) => { setUser(r.user); setSessionMinutes(r.sessionMinutes); setDemo(r.demo !== false); }).catch(() => setToken(null)).finally(() => setReady(true));
   }, []);
 
   const login = async (email, password) => {
     const r = await api.post('/auth/login', { email, password });
-    setToken(r.token); setSessionMinutes(r.sessionMinutes); lastActivity.current = Date.now(); setNotice(''); setUser(r.user);
+    setToken(r.token); setSessionMinutes(r.sessionMinutes); setDemo(r.demo !== false); lastActivity.current = Date.now(); setNotice(''); setUser(r.user);
   };
   const logout = useCallback(async (msg = '') => { try { await api.post('/auth/logout'); } catch { /* sessão já inválida */ } clear(msg); }, [clear]);
 
@@ -41,5 +42,5 @@ export function AuthProvider({ children }) {
   }, [user, sessionMinutes, logout]);
 
   const can = (perm) => !!user?.permissions.includes(perm);
-  return <Ctx.Provider value={{ user, ready, login, logout, can, idleLeft, notice, sessionMinutes }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ demo, user, ready, login, logout, can, idleLeft, notice, sessionMinutes }}>{children}</Ctx.Provider>;
 }

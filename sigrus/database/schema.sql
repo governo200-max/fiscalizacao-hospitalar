@@ -1,4 +1,6 @@
--- SIGRUS — Esquema PostgreSQL 14+ (produção).
+-- SIGRUS — Esquema RELACIONAL de referência (PostgreSQL 14+), para relatórios/BI e evolução futura.
+-- ATENÇÃO: hoje o app grava na tabela `sigrus_entidades` (criada automaticamente, ver backend/src/persistence.js).
+-- Este arquivo NÃO é aplicado pelo app.
 -- O demonstrativo roda em memória com dados fictícios; este esquema é o alvo da persistência real.
 -- Premissas LGPD: NÃO há tabelas de pacientes. Leitos guardam apenas situação operacional.
 

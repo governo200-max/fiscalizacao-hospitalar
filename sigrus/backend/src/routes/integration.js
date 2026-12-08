@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { store, audit } from '../store.js';
+import { config } from '../config.js';
 import { requirePerm } from '../security.js';
 import { encryptSecret } from '../security.js';
 import { getConnector, runSync, importFile, reschedule } from '../integration/gmus/syncService.js';
@@ -22,6 +23,7 @@ integration.get('/log', requirePerm('integracao:ver'), (req, res) => res.json(st
 
 integration.put('/', requirePerm('integracao:configurar'), (req, res) => {
   const c = store.integration; const b = req.body || {};
+  if (b.mode === 'demo' && !config.demoMode) return res.status(400).json({ error: 'Modo demonstração indisponível com dados reais.' });
   if (b.mode && ['demo', 'rest'].includes(b.mode)) c.mode = b.mode;
   if (typeof b.baseUrl === 'string') {
     const u = b.baseUrl.trim();
@@ -59,7 +61,7 @@ integration.post('/sync', requirePerm('integracao:configurar'), async (req, res)
 integration.post('/import', requirePerm('integracao:configurar'), async (req, res) => {
   const { filename, contentBase64, dryRun } = req.body || {};
   if (!filename || !contentBase64) return res.status(400).json({ error: 'Envie o arquivo.' });
-  try { res.json(await importFile(req, { filename, contentBase64, dryRun: !!dryRun })); }
+  try { res.json(await importFile(req, { filename, contentBase64, dryRun: !!dryRun, createUnits: !!req.body.createUnits })); }
   catch (e) { res.status(400).json({ error: e.message }); }
 });
 

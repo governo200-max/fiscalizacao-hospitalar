@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { unitById, bedCounts, store } from '../store.js';
 import { STATUS_LABEL } from './excel.js';
+import { config } from '../config.js';
 
 const GREEN = '#183630', GOLD = '#E5C690', BEIGE = '#E3DAC9', INK = '#1F2A27', MUTE = '#6B746F';
 const STATUS_COLOR = { disponivel: '#2F7D5B', ocupado: '#B5483F', bloqueado: '#C9A227', manutencao: '#7B817E' };
@@ -20,7 +21,7 @@ function footer(doc, by) {
   for (let i = 0; i < r.count; i++) {
     doc.switchToPage(i);
     doc.fontSize(7.5).fillColor(MUTE).font('Helvetica')
-      .text(`Documento gerado pelo SIGRUS em ${fmt(new Date().toISOString())} por ${by}. Contém dados de DEMONSTRAÇÃO (fictícios). Uso interno — LGPD.`, 40, doc.page.height - 34, { width: doc.page.width - 80, align: 'left', lineBreak: false });
+      .text(`Documento gerado pelo SIGRUS em ${fmt(new Date().toISOString())} por ${by}. ${config.demoMode ? 'Contém dados de DEMONSTRAÇÃO (fictícios). ' : ''}Uso interno — LGPD.`, 40, doc.page.height - 34, { width: doc.page.width - 80, align: 'left', lineBreak: false });
     doc.text(`Página ${i + 1}/${r.count}`, 40, doc.page.height - 34, { width: doc.page.width - 80, align: 'right', lineBreak: false });
   }
 }
@@ -74,7 +75,7 @@ export function inspectionPdf(inspection, by) {
   header(doc, 'RELATÓRIO DE FISCALIZAÇÃO', inspection.code);
 
   section(doc, 'Identificação da unidade');
-  kv(doc, 'Unidade', unit?.name); kv(doc, 'Tipo de unidade', unit?.kind?.toUpperCase()); kv(doc, 'Código CNES (demo)', unit?.cnes);
+  kv(doc, 'Unidade', unit?.name); kv(doc, 'Tipo de unidade', unit?.kind?.toUpperCase()); kv(doc, 'Código CNES', unit?.cnes);
   kv(doc, 'Tipo de fiscalização', inspection.type); kv(doc, 'Início', fmt(inspection.startedAt)); kv(doc, 'Término', fmt(inspection.finishedAt));
   kv(doc, 'Fiscal responsável', inspection.fiscalName);
 

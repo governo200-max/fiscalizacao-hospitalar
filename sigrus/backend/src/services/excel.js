@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import { unitById } from '../store.js';
+import { config } from '../config.js';
 
 const GREEN = 'FF183630', GOLD = 'FFE5C690', BEIGE = 'FFE3DAC9';
 export const STATUS_LABEL = { disponivel: 'Disponível', ocupado: 'Ocupado', bloqueado: 'Bloqueado', manutencao: 'Em manutenção' };
@@ -17,7 +18,7 @@ export async function inspectionsWorkbook(inspections, meta) {
   ws.getRow(1).height = 28;
   ws.getCell('A2').value = `Emitido por ${meta.by} em ${fmt(new Date().toISOString())}`;
   ws.getCell('A3').value = 'Filtros: ' + (meta.filtersText || 'nenhum');
-  ws.getCell('A4').value = 'Dados de DEMONSTRAÇÃO (fictícios).';
+  ws.getCell('A4').value = config.demoMode ? 'Dados de DEMONSTRAÇÃO (fictícios).' : 'Uso interno — LGPD.';
   ws.getRow(6).values = ['Unidade', 'Fiscal', 'Fiscalizações', 'Leitos conferidos', 'Divergências', '% divergência'];
   ws.getRow(6).eachCell((c) => { c.font = { bold: true, color: { argb: GREEN } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GOLD } }; });
   const groups = new Map();
@@ -62,6 +63,6 @@ export async function bedsWorkbook(beds, by) {
   ];
   ws.getRow(1).eachCell((c) => { c.font = { bold: true, color: { argb: GOLD } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GREEN } }; });
   beds.forEach((b) => ws.addRow({ code: b.code, unit: unitById(b.unitId)?.name, sector: b.sectorName, room: b.room, bed: b.label, st: STATUS_LABEL[b.status], src: b.source, up: fmt(b.updatedAt) }));
-  ws.addRow([]); ws.addRow([`Emitido por ${by} em ${fmt(new Date().toISOString())} — dados de demonstração`]);
+  ws.addRow([]); ws.addRow([`Emitido por ${by} em ${fmt(new Date().toISOString())}${config.demoMode ? ' — dados de demonstração' : ''}`]);
   return wb;
 }

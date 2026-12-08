@@ -7,9 +7,9 @@ const STATUS_TXT = { demonstracao: ['gold', 'Modo demonstração'], nao_configur
 const toB64 = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
 
 export default function Integration() {
-  const { can } = useAuth(); const edit = can('integracao:configurar');
+  const { can, demo } = useAuth(); const edit = can('integracao:configurar');
   const [cfg, setCfg] = useState(null); const [form, setForm] = useState(null); const [log, setLog] = useState([]); const [err, setErr] = useState(''); const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(''); const [prev, setPrev] = useState(null); const [file, setFile] = useState(null); const fileRef = useRef();
+  const [createUnits, setCreateUnits] = useState(false); const [busy, setBusy] = useState(''); const [prev, setPrev] = useState(null); const [file, setFile] = useState(null); const fileRef = useRef();
   const load = async () => { const [c, l] = await Promise.all([api.get('/integration'), api.get('/integration/log')]); setCfg(c); setForm({ ...c, secret: '' }); setLog(l); };
   useEffect(() => { load().catch((e) => setErr(e.message)); }, []);
   if (!cfg) return err ? <ErrorBox error={err} /> : <Loading />;
@@ -21,9 +21,9 @@ export default function Integration() {
   const sync = run('sync', async () => { const r = await api.post('/integration/sync'); setMsg(`${r.ok ? '✓' : '✗'} ${r.message}`); });
   const pick = async (e) => {
     const f = e.target.files?.[0]; if (!f) return; setFile(f); setPrev(null); setErr('');
-    try { setPrev(await api.post('/integration/import', { filename: f.name, contentBase64: await toB64(f), dryRun: true })); } catch (x) { setErr(x.message); }
+    try { setPrev(await api.post('/integration/import', { filename: f.name, contentBase64: await toB64(f), dryRun: true, createUnits })); } catch (x) { setErr(x.message); }
   };
-  const doImport = run('imp', async () => { const r = await api.post('/integration/import', { filename: file.name, contentBase64: await toB64(file) }); setMsg(r.message); setPrev(null); setFile(null); if (fileRef.current) fileRef.current.value = ''; });
+  const doImport = run('imp', async () => { const r = await api.post('/integration/import', { filename: file.name, contentBase64: await toB64(file), createUnits }); setMsg(r.message); setPrev(null); setFile(null); if (fileRef.current) fileRef.current.value = ''; });
   return (
     <>
       <PageHead title="Integração GMUS" sub="Conexão oficial, sincronização e importação autorizada" actions={<Pill tone={tone}>{label}</Pill>} />
@@ -55,7 +55,7 @@ export default function Integration() {
       <Card title="Configuração da conexão" className="stack">
         <fieldset disabled={!edit} style={{ border: 0, padding: 0, margin: 0 }} className="stack">
           <div className="form-grid">
-            <label className="f">Modo<select value={form.mode} onChange={set('mode')}><option value="demo">Demonstração (dados fictícios)</option><option value="rest">API REST do GMUS</option></select></label>
+            <label className="f">Modo<select value={form.mode} onChange={set('mode')}>{demo && <option value="demo">Demonstração (dados fictícios)</option>}<option value="rest">API REST do GMUS</option></select></label>
             <label className="f">URL base da API (HTTPS)<input type="url" placeholder="https://…" value={form.baseUrl} onChange={set('baseUrl')} /></label>
             <label className="f">Autenticação<select value={form.authType} onChange={set('authType')}><option value="bearer">Bearer token</option><option value="apikey">Chave de API (X-API-Key)</option></select></label>
             <label className="f">Credencial {cfg.hasSecret && <span>(salva: {cfg.secretHint})</span>}<input type="password" autoComplete="off" placeholder={cfg.hasSecret ? 'deixe vazio para manter' : 'cole a credencial'} value={form.secret} onChange={set('secret')} /></label>
@@ -74,6 +74,7 @@ export default function Integration() {
       {edit && (
         <Card title="Importação alternativa (CSV ou Excel)" className="stack" >
           <p className="muted" style={{ margin: 0 }}>Colunas: unidade, setor, quarto, leito, situacao, atualizado_em. Colunas com dados pessoais (paciente, CPF, prontuário…) são <b>descartadas automaticamente</b>. Registros repetidos são ignorados e o mesmo arquivo não é importado duas vezes.</p>
+          <label className="check"><input type="checkbox" checked={createUnits} onChange={(e) => { setCreateUnits(e.target.checked); setPrev(null); if (fileRef.current) fileRef.current.value = ''; }} /> Cadastrar automaticamente unidades que ainda não existem no SIGRUS (na primeira carga, marque esta opção)</label>
           <div className="row"><input ref={fileRef} type="file" accept=".csv,.xlsx,.txt" onChange={pick} /><button className="btn line sm" onClick={() => api.download('/integration/template.csv', 'modelo-importacao-leitos.csv')}>Baixar modelo</button></div>
           {prev && (
             <div className="alert alert-info stack" style={{ gap: 8 }}>

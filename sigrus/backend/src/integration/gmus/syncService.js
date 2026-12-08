@@ -1,4 +1,5 @@
 import { store, uid, audit } from '../../store.js';
+import { config } from '../../config.js';
 import { DemoConnector } from './demoConnector.js';
 import { RestConnector } from './restConnector.js';
 import { applyBeds } from './normalize.js';
@@ -6,7 +7,8 @@ import { readTable } from './parsers.js';
 
 export function getConnector() {
   const c = store.integration;
-  return c.mode === 'rest' ? new RestConnector(c) : new DemoConnector();
+  // Com dados reais (SIGRUS_DEMO=0) o conector de demonstração NUNCA é usado: ele altera leitos.
+  return c.mode === 'rest' || !config.demoMode ? new RestConnector(c) : new DemoConnector();
 }
 
 function log(entry) {
@@ -40,7 +42,7 @@ export async function runSync(req, trigger = 'manual') {
   }
 }
 
-export async function importFile(req, { filename, contentBase64, dryRun }) {
+export async function importFile(req, { filename, contentBase64, dryRun, createUnits }) {
   const t = await readTable({ filename, contentBase64 });
   const already = store.syncLog.some((l) => l.fileHash === t.hash && l.ok && l.trigger === 'importacao' && !l.dryRun);
   if (already && !dryRun) {
@@ -51,11 +53,11 @@ export async function importFile(req, { filename, contentBase64, dryRun }) {
   if (dryRun) {
     // pré-visualização: simula sem gravar
     const snapshot = JSON.parse(JSON.stringify({ beds: store.beds, units: store.units }));
-    const r = applyBeds(t.records, 'Arquivo (' + filename + ')');
+    const r = applyBeds(t.records, 'Arquivo (' + filename + ')', { createUnits });
     store.beds = snapshot.beds; store.units = snapshot.units;
     return { dryRun: true, ...r, errors: r.errors.slice(0, 50), ignoredPersonal: t.ignoredPersonal, unknown: t.unknown, rows: t.records.length };
   }
-  const r = applyBeds(t.records, 'Arquivo (' + filename + ')');
+  const r = applyBeds(t.records, 'Arquivo (' + filename + ')', { createUnits });
   const e = log({ trigger: 'importacao', mode: 'arquivo', ok: true, level: r.rejected ? 'aviso' : 'info', file: filename, fileHash: t.hash,
     ...r, errors: r.errors.slice(0, 50), ignoredPersonal: t.ignoredPersonal,
     message: `${r.inserted} novos, ${r.updated} atualizados, ${r.duplicates} sem alteração, ${r.rejected} rejeitados.` });

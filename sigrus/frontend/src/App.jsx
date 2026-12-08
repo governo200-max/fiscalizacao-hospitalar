@@ -31,7 +31,7 @@ function Guard({ perm, any, children }) {
 }
 
 function Shell() {
-  const { user, logout, can, idleLeft } = useAuth();
+  const { user, logout, can, idleLeft, demo } = useAuth();
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   const items = NAV.filter((n) => (n.perm ? can(n.perm) : n.any.some(can)));
@@ -54,7 +54,7 @@ function Shell() {
         <header className="top">
           <button className="menu-btn" onClick={() => setOpen(true)} aria-label="Abrir menu"><Icon name="menu" /></button>
           <div className="grow"><strong style={{ fontFamily: 'var(--serif)', fontSize: 17 }}>Prefeitura Municipal de Rondonópolis</strong><div className="muted small">Secretaria de Saúde · Fiscalização e Gestão</div></div>
-          <span className="demo-tag" title="Todos os dados são fictícios">DEMONSTRAÇÃO</span>
+          {demo && <span className="demo-tag" title="Todos os dados são fictícios">DEMONSTRAÇÃO</span>}
         </header>
         <main className="content">
           <Routes>

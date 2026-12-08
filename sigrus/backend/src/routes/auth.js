@@ -46,7 +46,7 @@ auth.post('/login', (req, res) => {
   req.user = user;
   accessEvent(req, 'login', user.id, email, true);
   audit(req, 'login', 'Acesso ao sistema');
-  res.json({ token: signSession(user, sid), user: publicUser(user), sessionMinutes: config.sessionMinutes });
+  res.json({ token: signSession(user, sid), user: publicUser(user), sessionMinutes: config.sessionMinutes, demo: config.demoMode });
 });
 
 auth.post('/logout', requireAuth, (req, res) => {
@@ -55,7 +55,7 @@ auth.post('/logout', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
-auth.get('/me', requireAuth, (req, res) => res.json({ user: publicUser(req.user), sessionMinutes: config.sessionMinutes }));
+auth.get('/me', requireAuth, (req, res) => res.json({ user: publicUser(req.user), sessionMinutes: config.sessionMinutes, demo: config.demoMode }));
 
 auth.post('/password', requireAuth, (req, res) => {
   const { current, next } = req.body || {};

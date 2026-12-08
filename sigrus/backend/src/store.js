@@ -21,6 +21,15 @@ export const store = {
   seq: { inspection: 0, report: 0 },
 };
 
+export const defaultIntegration = (mode = 'demo') => ({
+  mode, // 'demo' | 'rest'
+  baseUrl: '', authType: 'bearer', secretEnc: null, secretHint: null,
+  autoSync: false, intervalMin: 60, lastSyncAt: null, lastSyncStatus: null,
+  entities: { unidades: true, setores: true, leitos: true, ocupacao: true, pacientes: false },
+  endpoints: { unidades: '/unidades', leitos: '/leitos', ocupacao: '/ocupacao' },
+  verified: false,
+});
+
 export const uid = (p = '') => p + crypto.randomBytes(6).toString('hex');
 
 /** Registro de auditoria (trilha imutável em memória; em produção: tabela append-only). */

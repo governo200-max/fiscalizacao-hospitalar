@@ -54,12 +54,24 @@ export function findUnit(v) {
 }
 
 /** Aplica um lote já normalizado ao banco (upsert + deduplicação). */
-export function applyBeds(records, source) {
+function createUnitFrom(name) {
+  const clean = String(name).trim().slice(0, 100);
+  const base = (clean.split(/\s+/).filter((w) => w.length > 2).map((w) => strip(w)[0]).join('').toUpperCase().slice(0, 4)) || 'UN';
+  let code = base; let n = 1;
+  while (store.units.some((u) => u.code === code)) code = base + String(++n);
+  const kind = /\bupa\b/i.test(clean) ? 'upa' : /\bubs\b|posto|unidade b[aá]sica/i.test(clean) ? 'ubs' : 'hospital';
+  const u = { id: 'un_' + Math.random().toString(16).slice(2, 14), code, name: clean, kind, cnes: '', hasBeds: false, sectors: [], bairro: '' };
+  store.units.push(u);
+  return u;
+}
+
+export function applyBeds(records, source, opts = {}) {
   const res = { inserted: 0, updated: 0, duplicates: 0, rejected: 0, errors: [] };
   const seen = new Set();
   records.forEach((r, idx) => {
     const line = r._line ?? idx + 1;
-    const unit = findUnit(r.unidade);
+    let unit = findUnit(r.unidade);
+    if (!unit && opts.createUnits && String(r.unidade || '').trim().length >= 3) unit = createUnitFrom(r.unidade);
     const status = normStatus(r.situacao);
     if (!unit) { res.rejected++; res.errors.push(`Linha ${line}: unidade “${r.unidade ?? ''}” não encontrada`); return; }
     if (!status) { res.rejected++; res.errors.push(`Linha ${line}: situação “${r.situacao ?? ''}” inválida`); return; }

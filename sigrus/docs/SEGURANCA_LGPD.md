@@ -15,5 +15,5 @@
 | Dados de pacientes | **Não existem** no sistema (nem tabela); importação descarta colunas pessoais; fotos exigem autorização e alerta de não fotografar pacientes |
 | Dados reais em demonstração | Nenhum |
 
-Antes de produção: trocar o armazenamento em memória por PostgreSQL, definir `JWT_SECRET` e `DATA_ENCRYPTION_KEY`
+Antes de produção: definir `JWT_SECRET` e `DATA_ENCRYPTION_KEY`
 fortes, adotar MFA/SSO institucional se disponível, e passar por revisão de segurança independente.
