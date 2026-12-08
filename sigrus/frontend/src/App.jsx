@@ -12,6 +12,7 @@ import Integration from './pages/Integration.jsx';
 import Assistant from './pages/Assistant.jsx';
 import Users from './pages/Users.jsx';
 import Security from './pages/Security.jsx';
+import ForcePassword from './pages/ForcePassword.jsx';
 
 const NAV = [
   { to: '/', label: 'Painel', icon: 'home', perm: 'dashboard:ver', end: true },
@@ -78,5 +79,6 @@ function Shell() {
 export default function App() {
   const { user, ready } = useAuth();
   if (!ready) return <Loading />;
-  return user ? <Shell /> : <Login />;
+  if (!user) return <Login />;
+  return user.mustChangePassword ? <ForcePassword /> : <Shell />;
 }

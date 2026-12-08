@@ -63,6 +63,8 @@ Pare a tarefa, copie/`git pull` a nova versão, rode `npm install` e `npm run bu
 inicie a tarefa. Os dados ficam no PostgreSQL e não são afetados.
 
 ## 8. Checklist de segurança
+- [ ] Rode `npm test` na pasta `backend` após cada atualização (inclui os 25 testes de ataque).
+- [ ] No primeiro acesso do administrador, o sistema exige trocar a senha provisória.
 - [ ] PC com Windows atualizado, disco criptografado (BitLocker) e conta de administrador protegida.
 - [ ] `.env` só legível por administradores; cópia da chave guardada em cofre.
 - [ ] Backup em outro disco e restauração testada.

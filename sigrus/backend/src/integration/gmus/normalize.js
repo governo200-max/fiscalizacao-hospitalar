@@ -8,6 +8,8 @@ export const STATUS_MAP = {
   manutencao: 'manutencao', manutenção: 'manutencao', 'em manutencao': 'manutencao', 'em manutenção': 'manutencao',
 };
 
+// Texto vindo de arquivo/API: remove controle e caracteres que iniciam fórmula em planilhas.
+export const cleanText = (v, max = 100) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/^[\s=+\-@]+/, '').trim().slice(0, max);
 export const strip = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 export function normStatus(v) {
@@ -69,6 +71,7 @@ export function applyBeds(records, source, opts = {}) {
   const res = { inserted: 0, updated: 0, duplicates: 0, rejected: 0, errors: [] };
   const seen = new Set();
   records.forEach((r, idx) => {
+    r = { ...r, unidade: cleanText(r.unidade), setor: cleanText(r.setor), quarto: cleanText(r.quarto, 20), leito: cleanText(r.leito, 20) };
     const line = r._line ?? idx + 1;
     let unit = findUnit(r.unidade);
     if (!unit && opts.createUnits && String(r.unidade || '').trim().length >= 3) unit = createUnitFrom(r.unidade);

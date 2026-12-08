@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { store, audit } from '../store.js';
 import { config } from '../config.js';
+import { validateBaseUrl } from '../integration/gmus/netguard.js';
 import { requirePerm } from '../security.js';
 import { encryptSecret } from '../security.js';
 import { getConnector, runSync, importFile, reschedule } from '../integration/gmus/syncService.js';
@@ -27,7 +28,8 @@ integration.put('/', requirePerm('integracao:configurar'), (req, res) => {
   if (b.mode && ['demo', 'rest'].includes(b.mode)) c.mode = b.mode;
   if (typeof b.baseUrl === 'string') {
     const u = b.baseUrl.trim();
-    if (u && !/^https:\/\/[^\s]+$/i.test(u)) return res.status(400).json({ error: 'A URL da API deve começar com https://' });
+    const bad = u && validateBaseUrl(u);
+    if (bad) return res.status(400).json({ error: bad });
     c.baseUrl = u;
   }
   if (['bearer', 'apikey'].includes(b.authType)) c.authType = b.authType;
@@ -40,7 +42,7 @@ integration.put('/', requirePerm('integracao:configurar'), (req, res) => {
     c.entities.pacientes = false; // dados de pacientes nunca são sincronizados sem autorização específica
   }
   if (b.endpoints && typeof b.endpoints === 'object')
-    for (const k of Object.keys(c.endpoints)) if (typeof b.endpoints[k] === 'string' && b.endpoints[k].startsWith('/')) c.endpoints[k] = b.endpoints[k].slice(0, 120);
+    for (const k of Object.keys(c.endpoints)) if (typeof b.endpoints[k] === 'string' && /^\/[A-Za-z0-9_\-./?=&]{0,118}$/.test(b.endpoints[k]) && !b.endpoints[k].includes('..') && !b.endpoints[k].startsWith('//')) c.endpoints[k] = b.endpoints[k];
   c.verified = false;
   reschedule();
   audit(req, 'integracao.config', `Configuração alterada (modo ${c.mode})`, { level: 'alerta' });

@@ -4,6 +4,9 @@ import { config } from '../config.js';
 
 const GREEN = 'FF183630', GOLD = 'FFE5C690', BEIGE = 'FFE3DAC9';
 export const STATUS_LABEL = { disponivel: 'Disponível', ocupado: 'Ocupado', bloqueado: 'Bloqueado', manutencao: 'Em manutenção' };
+// Planilhas interpretam =,+,-,@ no início como FÓRMULA: texto vindo de usuários é neutralizado com apóstrofo.
+export const safe = (v) => (typeof v === 'string' && /^[\s]*[=+\-@\t\r]/.test(v) ? "'" + v : v);
+const safeRow = (o) => (Array.isArray(o) ? o.map(safe) : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, safe(v)])));
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }) : '');
 
 export async function inspectionsWorkbook(inspections, meta) {
@@ -17,7 +20,7 @@ export async function inspectionsWorkbook(inspections, meta) {
   ws.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GREEN } };
   ws.getRow(1).height = 28;
   ws.getCell('A2').value = `Emitido por ${meta.by} em ${fmt(new Date().toISOString())}`;
-  ws.getCell('A3').value = 'Filtros: ' + (meta.filtersText || 'nenhum');
+  ws.getCell('A3').value = safe('Filtros: ' + (meta.filtersText || 'nenhum'));
   ws.getCell('A4').value = config.demoMode ? 'Dados de DEMONSTRAÇÃO (fictícios).' : 'Uso interno — LGPD.';
   ws.getRow(6).values = ['Unidade', 'Fiscal', 'Fiscalizações', 'Leitos conferidos', 'Divergências', '% divergência'];
   ws.getRow(6).eachCell((c) => { c.font = { bold: true, color: { argb: GREEN } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GOLD } }; });
@@ -29,7 +32,7 @@ export async function inspectionsWorkbook(inspections, meta) {
   }
   let r = 7;
   for (const g of groups.values()) {
-    ws.getRow(r++).values = [g.unit, g.fiscal, g.n, g.recs, g.div, g.recs ? g.div / g.recs : 0];
+    ws.getRow(r++).values = safeRow([g.unit, g.fiscal, g.n, g.recs, g.div, g.recs ? g.div / g.recs : 0]);
     ws.getCell(`F${r - 1}`).numFmt = '0.0%';
   }
 
@@ -42,11 +45,11 @@ export async function inspectionsWorkbook(inspections, meta) {
   ];
   d.getRow(1).eachCell((c) => { c.font = { bold: true, color: { argb: GOLD } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GREEN } }; });
   for (const i of inspections) for (const rec of i.records) {
-    const row = d.addRow({
+    const row = d.addRow(safeRow({
       code: i.code, unit: unitById(i.unitId)?.name, type: i.type, sector: rec.sectorName, room: rec.room, bed: rec.bedLabel,
       sys: STATUS_LABEL[rec.systemStatus], found: STATUS_LABEL[rec.foundStatus], div: rec.divergent ? 'Sim' : 'Não',
       obs: rec.observation, fiscal: i.fiscalName, at: fmt(rec.at),
-    });
+    }));
     if (rec.divergent) row.getCell('div').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BEIGE } };
   }
   d.views = [{ state: 'frozen', ySplit: 1 }]; d.autoFilter = { from: 'A1', to: 'L1' };
@@ -62,7 +65,7 @@ export async function bedsWorkbook(beds, by) {
     { header: 'Origem', key: 'src', width: 24 }, { header: 'Última atualização', key: 'up', width: 20 },
   ];
   ws.getRow(1).eachCell((c) => { c.font = { bold: true, color: { argb: GOLD } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GREEN } }; });
-  beds.forEach((b) => ws.addRow({ code: b.code, unit: unitById(b.unitId)?.name, sector: b.sectorName, room: b.room, bed: b.label, st: STATUS_LABEL[b.status], src: b.source, up: fmt(b.updatedAt) }));
+  beds.forEach((b) => ws.addRow(safeRow({ code: b.code, unit: unitById(b.unitId)?.name, sector: b.sectorName, room: b.room, bed: b.label, st: STATUS_LABEL[b.status], src: b.source, up: fmt(b.updatedAt) })));
   ws.addRow([]); ws.addRow([`Emitido por ${by} em ${fmt(new Date().toISOString())}${config.demoMode ? ' — dados de demonstração' : ''}`]);
   return wb;
 }

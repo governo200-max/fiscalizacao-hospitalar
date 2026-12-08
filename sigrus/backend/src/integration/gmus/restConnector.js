@@ -1,5 +1,6 @@
 import { GmusConnector } from './connector.js';
 import { decryptSecret } from '../../security.js';
+import { validateBaseUrl, assertPublicOrPrivateHost } from './netguard.js';
 
 /**
  * ESQUELETO de integração por API REST.
@@ -19,9 +20,9 @@ export class RestConnector extends GmusConnector {
   }
 
   assertSafeUrl() {
-    const u = new URL(this.cfg.baseUrl);
-    if (u.protocol !== 'https:') throw new Error('A URL deve usar HTTPS.');
-    return u;
+    const err = validateBaseUrl(this.cfg.baseUrl);
+    if (err) throw new Error(err);
+    return new URL(this.cfg.baseUrl);
   }
 
   async call(path) {
@@ -29,9 +30,14 @@ export class RestConnector extends GmusConnector {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15_000);
     const t0 = Date.now();
     try {
-      const r = await fetch(new URL(path, u), { headers: this.headers(), signal: ctl.signal });
+      const target = new URL(path, u);
+      if (target.origin !== u.origin) throw new Error('Endpoint fora do domínio configurado.');
+      await assertPublicOrPrivateHost(target);
+      const r = await fetch(target, { headers: this.headers(), signal: ctl.signal, redirect: 'error' }); // sem redirecionamentos
       if (!r.ok) throw new Error(`GMUS respondeu HTTP ${r.status}`);
-      return { json: await r.json(), ms: Date.now() - t0 };
+      const text = await r.text();
+      if (text.length > 20 * 1024 * 1024) throw new Error('Resposta grande demais.');
+      return { json: JSON.parse(text), ms: Date.now() - t0 };
     } finally { clearTimeout(t); }
   }
 

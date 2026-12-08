@@ -8,6 +8,14 @@ const TYPES = ['Rotina de leitos', 'Conferência de censo', 'Extraordinária', '
 const STATUSES = ['disponivel', 'ocupado', 'bloqueado', 'manutencao'];
 const MAX_PHOTO = 1_800_000; // ~1,3 MB binário
 
+// Confere o CONTEÚDO (bytes mágicos), não só o texto do cabeçalho data: — impede HTML/script/executável disfarçado de imagem.
+function validImage(d) {
+  const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/.exec(typeof d === 'string' ? d : '');
+  if (!m || d.length > MAX_PHOTO) return false;
+  const b = Buffer.from(m[2], 'base64');
+  if (b.length < 16) return false;
+  return m[1] === 'png' ? b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) : (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff);
+}
 const scope = (req, i) => can(req.user, 'fiscalizacao:ver-todas') || i.fiscalId === req.user.id;
 const brief = (i) => ({
   id: i.id, code: i.code, unitId: i.unitId, unitName: unitById(i.unitId)?.name, type: i.type, status: i.status, fiscalName: i.fiscalName,
@@ -72,7 +80,7 @@ inspections.post('/:id/records', requirePerm('fiscalizacao:executar'), (req, res
   const ph = [];
   for (const p of photos) {
     if (!p.authorized) return res.status(400).json({ error: 'Fotografia exige confirmação de autorização.' });
-    if (!/^data:image\/(jpeg|png);base64,/.test(p.dataUrl || '') || p.dataUrl.length > MAX_PHOTO) return res.status(400).json({ error: 'Foto inválida ou acima de 1,3 MB.' });
+    if (!validImage(p.dataUrl)) return res.status(400).json({ error: 'Foto inválida (somente JPEG/PNG reais, até 1,3 MB).' });
     ph.push({ dataUrl: p.dataUrl, authorized: true, at: new Date().toISOString() });
   }
   const rec = {

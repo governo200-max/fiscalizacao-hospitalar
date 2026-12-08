@@ -23,7 +23,27 @@ export function parseCsv(text) {
   return rows;
 }
 
+/** Lê o diretório central do ZIP (sem descompactar) e recusa “bombas de compressão”. */
+export function assertSafeZip(buf) {
+  const LIMIT_TOTAL = 150 * 1024 * 1024, LIMIT_ENTRIES = 500;
+  let e = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65_557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('Arquivo XLSX inválido.');
+  const count = buf.readUInt16LE(e + 10); let off = buf.readUInt32LE(e + 16);
+  if (count > LIMIT_ENTRIES || count === 0xffff || off === 0xffffffff) throw new Error('Arquivo XLSX recusado (estrutura suspeita).');
+  let total = 0;
+  for (let k = 0; k < count; k++) {
+    if (off + 46 > buf.length || buf.readUInt32LE(off) !== 0x02014b50) throw new Error('Arquivo XLSX inválido.');
+    const comp = buf.readUInt32LE(off + 20), size = buf.readUInt32LE(off + 24);
+    if (size === 0xffffffff || comp === 0xffffffff) throw new Error('Arquivo XLSX recusado (zip64).');
+    total += size;
+    if (total > LIMIT_TOTAL || (size > 5 * 1024 * 1024 && size / Math.max(1, comp) > 100)) throw new Error('Arquivo XLSX recusado: descompactaria para um tamanho excessivo.');
+    off += 46 + buf.readUInt16LE(off + 28) + buf.readUInt16LE(off + 30) + buf.readUInt16LE(off + 32);
+  }
+}
+
 export async function parseXlsx(buffer) {
+  assertSafeZip(buffer);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buffer);
   const ws = wb.worksheets[0];
@@ -47,6 +67,8 @@ export async function readTable({ filename, contentBase64 }) {
   else if (ext === 'xlsx') rows = await parseXlsx(buf);
   else throw new Error('Formato não suportado. Use CSV ou XLSX.');
   if (rows.length < 2) throw new Error('O arquivo precisa ter cabeçalho e ao menos uma linha.');
+  if (rows.length > 50_001) throw new Error('Arquivo com mais de 50.000 linhas: divida em partes.');
+  if (rows[0].length > 60) throw new Error('Colunas demais.');
   const { fieldOf, ignoredPersonal, unknown } = mapHeaders(rows[0]);
   const records = rows.slice(1).map((cells, i) => {
     const rec = { _line: i + 2 };

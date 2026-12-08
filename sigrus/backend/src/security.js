@@ -27,7 +27,7 @@ export const PERMISSIONS = {
   'fiscalizacao:executar': ['administrador', 'fiscal'],
   'fiscalizacao:ver-todas': ['administrador', 'gestor'],
   'fiscalizacao:ver-proprias': ['fiscal'],
-  'relatorios:ver': ['administrador', 'gestor', 'fiscal', 'consulta'],
+  'relatorios:ver': ['administrador', 'gestor', 'fiscal'], // consulta só com autorização expressa (canExport)
   'relatorios:exportar': ['administrador', 'gestor', 'fiscal'], // consulta só com autorização expressa
   'ia:usar': ['administrador', 'gestor'],
   'integracao:ver': ['administrador', 'gestor'],
@@ -40,16 +40,33 @@ export function can(user, perm) {
   if (!user) return false;
   if ((PERMISSIONS[perm] || []).includes(user.role)) return true;
   // “Consulta” só exporta se o administrador marcou a autorização expressa.
-  if (perm === 'relatorios:exportar' && user.role === 'consulta' && user.canExport) return true;
+  if ((perm === 'relatorios:exportar' || perm === 'relatorios:ver') && user.role === 'consulta' && user.canExport) return true;
   return false;
 }
 
 /* ---------- Sessão (JWT curto + expiração por inatividade) ---------- */
+// O JWT tem validade ABSOLUTA longa; a expiração por inatividade é decidida no servidor (sessão deslizante).
+export const SESSION_MAX_HOURS = 12;
 export function signSession(user, sessionId) {
   return jwt.sign({ sub: user.id, sid: sessionId }, config.jwtSecret, {
-    expiresIn: `${config.sessionMinutes}m`,
-    issuer: 'sigrus',
+    algorithm: 'HS256', expiresIn: `${SESSION_MAX_HOURS}h`, issuer: 'sigrus',
   });
+}
+
+const MAX_SESSIONS_PER_USER = 5;
+export function openSession(userId) {
+  const mine = [...store.sessions.entries()].filter(([, s]) => s.userId === userId).sort((a, b) => a[1].createdAt - b[1].createdAt);
+  while (mine.length >= MAX_SESSIONS_PER_USER) store.sessions.delete(mine.shift()[0]); // descarta a mais antiga
+  const sid = crypto.randomUUID();
+  store.sessions.set(sid, { userId, lastSeen: Date.now(), createdAt: Date.now() });
+  return sid;
+}
+export function closeSessions(userId, exceptSid = null) {
+  for (const [k, s] of store.sessions) if (s.userId === userId && k !== exceptSid) store.sessions.delete(k);
+}
+export function sweepSessions() {
+  const lim = config.sessionMinutes * 60_000;
+  for (const [k, s] of store.sessions) if (Date.now() - s.lastSeen > lim) store.sessions.delete(k);
 }
 
 export function requireAuth(req, res, next) {
@@ -57,10 +74,10 @@ export function requireAuth(req, res, next) {
   const token = h.startsWith('Bearer ') ? h.slice(7) : null;
   if (!token) return res.status(401).json({ error: 'Autenticação necessária.' });
   try {
-    const p = jwt.verify(token, config.jwtSecret, { issuer: 'sigrus' });
+    const p = jwt.verify(token, config.jwtSecret, { issuer: 'sigrus', algorithms: ['HS256'] });
     const sess = store.sessions.get(p.sid);
     const user = store.users.find((u) => u.id === p.sub);
-    if (!sess || !user || !user.active) throw new Error('sessão inválida');
+    if (!sess || !user || !user.active || sess.userId !== user.id) throw new Error('sessão inválida'); // sub e sid precisam combinar
     const idle = Date.now() - sess.lastSeen;
     if (idle > config.sessionMinutes * 60_000) {
       store.sessions.delete(p.sid);
@@ -69,7 +86,9 @@ export function requireAuth(req, res, next) {
     sess.lastSeen = Date.now(); // renovação deslizante
     req.user = user;
     req.sessionId = p.sid;
-    req.ip_ = req.ip;
+    // 1º acesso / senha redefinida por terceiros: só permite trocar a senha
+    if (user.mustChange && !/^\/api\/auth\/(me|password|logout)\b/.test(req.originalUrl))
+      return res.status(403).json({ error: 'Troque a senha provisória para continuar.', mustChangePassword: true });
     next();
   } catch {
     res.status(401).json({ error: 'Sessão expirada ou inválida. Entre novamente.' });
@@ -84,6 +103,6 @@ export const requirePerm = (perm) => (req, res, next) => {
 
 export const publicUser = (u) => ({
   id: u.id, name: u.name, email: u.email, role: u.role, active: u.active,
-  matricula: u.matricula, canExport: !!u.canExport, lastLogin: u.lastLogin || null,
+  matricula: u.matricula, canExport: !!u.canExport, mustChangePassword: !!u.mustChange, lastLogin: u.lastLogin || null,
   permissions: Object.keys(PERMISSIONS).filter((p) => can(u, p)),
 });

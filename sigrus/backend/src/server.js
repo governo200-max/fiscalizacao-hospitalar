@@ -13,7 +13,7 @@ import { store, uid, defaultIntegration } from './store.js';
 import { Persistence } from './persistence.js';
 import { passwordPolicy } from './routes/auth.js';
 import { reschedule } from './integration/gmus/syncService.js';
-import { requireAuth } from './security.js';
+import { requireAuth, sweepSessions } from './security.js';
 import { auth } from './routes/auth.js';
 import { units } from './routes/units.js';
 import { dashboard } from './routes/dashboard.js';
@@ -31,7 +31,7 @@ function bootstrapAdmin() {
   let pass = process.env.INITIAL_ADMIN_PASSWORD;
   let generated = false;
   if (!passwordPolicy(pass)) { pass = crypto.randomBytes(9).toString('base64url') + 'aA1!'; generated = true; }
-  store.users = [{ id: uid('u_'), name: 'Administrador', email, role: 'administrador', matricula: '', active: true, canExport: false, passwordHash: bcrypt.hashSync(pass, 12), createdAt: new Date().toISOString() }];
+  store.users = [{ id: uid('u_'), name: 'Administrador', email, role: 'administrador', matricula: '', active: true, canExport: false, passwordHash: bcrypt.hashSync(pass, 12), mustChange: true, createdAt: new Date().toISOString() }];
   store.integration = defaultIntegration('rest');
   console.log('\n=== PRIMEIRO ACESSO ===\nAdministrador criado: ' + email + (generated ? '\nSenha provisória (anote e troque ao entrar): ' + pass : '\n(senha definida em INITIAL_ADMIN_PASSWORD)') + '\n=======================\n');
 }
@@ -56,6 +56,7 @@ export function buildApp({ seedDemo = true } = {}) {
   if (seedDemo) seed();
   const app = express();
   app.disable('x-powered-by');
+  setInterval(sweepSessions, 60_000).unref();
   if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY);
 
   app.use(helmet({
@@ -63,14 +64,15 @@ export function buildApp({ seedDemo = true } = {}) {
     hsts: config.isProd,
   }));
   if (config.allowedOrigin) app.use(cors({ origin: config.allowedOrigin }));
-  app.use(express.json({ limit: '12mb' }));
-
   const api = express.Router();
+  api.use((req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); }); // nada de API fica em cache do navegador/proxy
   api.use(rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: true, legacyHeaders: false }));
-  api.use('/auth/login', rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Muitas tentativas. Aguarde alguns minutos.' } }));
-  api.get('/health', (req, res) => res.json({ ok: true, demo: config.demoMode, db: persistence ? persistence.status() : { enabled: false } }));
-  api.use('/auth', auth);
+  api.use('/auth/login', rateLimit({ windowMs: 15 * 60_000, limit: 20, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false, message: { error: 'Muitas tentativas. Aguarde alguns minutos.' } }));
+  api.get('/health', (req, res) => res.json({ ok: true, db: persistence ? { enabled: true, ok: !persistence.lastError } : { enabled: false } }));
+  api.use('/auth', express.json({ limit: '10kb' }), auth); // antes do login: corpo minúsculo
   api.use(requireAuth); // tudo abaixo exige sessão válida
+  api.use(['/inspections', '/integration'], express.json({ limit: '12mb' })); // fotos e arquivos: só para quem já autenticou
+  api.use(express.json({ limit: '200kb' }));
   api.use('/dashboard', dashboard);
   api.use('/units', units);
   api.use('/inspections', inspections);
@@ -88,8 +90,9 @@ export function buildApp({ seedDemo = true } = {}) {
   }
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
-    console.error(err);
-    res.status(err.type === 'entity.too.large' ? 413 : 500).json({ error: err.type === 'entity.too.large' ? 'Arquivo grande demais.' : 'Erro interno.' });
+    if (!(err.type || err instanceof SyntaxError)) console.error(err);
+    const code = err.type === 'entity.too.large' ? 413 : err.type === 'entity.parse.failed' || err instanceof SyntaxError ? 400 : 500;
+    res.status(code).json({ error: { 413: 'Conteúdo grande demais.', 400: 'Requisição inválida.', 500: 'Erro interno.' }[code] });
   });
   return app;
 }
