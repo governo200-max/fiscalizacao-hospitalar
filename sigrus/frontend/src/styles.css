@@ -12,6 +12,8 @@
 html,body,#root{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
 h1,h2,h3{font-family:var(--serif);font-weight:600;margin:0;letter-spacing:-.01em}
+/* o cartão de indicador (pmc-*) declara a própria tipografia: o h3 global da página não vaza para dentro dele */
+.pmc-root h3{font-family:inherit}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--gold-d);outline-offset:2px;border-radius:8px}

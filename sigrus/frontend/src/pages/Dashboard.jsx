@@ -2,7 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, fmtPct, fmtDateTime, ago, STATUS } from '../api.js';
 import { Card, Kpi, Icon, PageHead, Loading, ErrorBox, Pill } from '../components/ui.jsx';
-import { Donut, HBars, Line, Columns } from '../components/charts.jsx';
+import { Donut, HBars, Columns } from '../components/charts.jsx';
+import ProgressMetricCard from '../components/ui/progress-metric-card.jsx';
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const shortDate = (iso) => `${iso.slice(8, 10)} ${MESES[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`; // 08 dez 2026
 
 export default function Dashboard() {
   const [d, setD] = useState(null); const [err, setErr] = useState('');
@@ -43,9 +47,18 @@ export default function Dashboard() {
       </div>
 
       <div className="grid g-21" style={{ marginBottom: 18 }}>
-        <Card title="Ocupação da rede — últimos 30 dias">
-          <Line data={d.trend.map((t) => ({ label: new Date(t.date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), value: t.rate }))} />
-        </Card>
+        {/* Ocupação da rede: sempre cinza (accent neutro) — ocupação alta não é “boa” nem “ruim” por si só */}
+        <ProgressMetricCard
+          title="Ocupação da rede"
+          size="sm"
+          accent="neutral"
+          period="Últimos 30 dias"
+          periodOptions={[{ label: 'Últimos 7 dias', points: 7 }, { label: 'Últimos 14 dias', points: 14 }, { label: 'Últimos 30 dias', points: 30 }]}
+          data={d.trend.map((t) => ({ value: t.rate, date: shortDate(t.date) }))}
+          total={fmtPct(k.occupancyRate)}
+          deltaLabel="vs. dia anterior"
+          valueFormatter={(n) => fmtPct(n)}
+        />
         <Card title="Fiscalizações por semana"><Columns data={d.weeks} /></Card>
       </div>
 

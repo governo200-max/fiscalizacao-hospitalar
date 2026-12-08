@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Routes, Route, NavLink, Navigate, useLocation } from 'react-router-dom';
+import ProgressMetricCardDemo from './components/progress-metric-card-demo.jsx';
 import { useAuth } from './auth.jsx';
 import { Logo, Icon, Loading } from './components/ui.jsx';
 import { ROLE_LABEL } from './api.js';
@@ -78,6 +79,9 @@ function Shell() {
 
 export default function App() {
   const { user, ready } = useAuth();
+  const loc = useLocation();
+  // página de demonstração do cartão de indicador: tela cheia, sem login, só dados de exemplo
+  if (loc.pathname === '/progress-metric-card') return <ProgressMetricCardDemo />;
   if (!ready) return <Loading />;
   if (!user) return <Login />;
   return user.mustChangePassword ? <ForcePassword /> : <Shell />;
