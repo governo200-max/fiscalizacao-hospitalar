@@ -1,0 +1,20 @@
+# Produção (esqueleto): API + frontend estático + PostgreSQL. TLS deve ser terminado em proxy reverso (Nginx/IIS).
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_DB: sigrus, POSTGRES_USER: sigrus, POSTGRES_PASSWORD: "${DB_PASSWORD:?defina}" }
+    volumes: ["pgdata:/var/lib/postgresql/data", "./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro"]
+    restart: unless-stopped
+  app:
+    build: { context: ., dockerfile: Dockerfile }
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: "${JWT_SECRET:?defina}"
+      DATA_ENCRYPTION_KEY: "${DATA_ENCRYPTION_KEY:?32 bytes em hex}"
+      DATABASE_URL: "postgres://sigrus:${DB_PASSWORD}@db:5432/sigrus"
+      TRUST_PROXY: "1"
+      SIGRUS_DEMO: "0"
+    depends_on: [db]
+    ports: ["127.0.0.1:4000:4000"]
+    restart: unless-stopped
+volumes: { pgdata: {} }
