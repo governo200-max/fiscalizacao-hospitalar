@@ -4,6 +4,8 @@
 > Teste o passo a passo com calma antes de colocar em uso e ajuste caminhos se necessário.
 > A persistência em PostgreSQL e o modo de dados reais foram testados em PostgreSQL 16 (Linux).
 
+> **Atalho:** depois do passo 1, rode `scripts\windows\instalar-sigrus.ps1` (cria o banco, o `.env` com chaves novas, instala e monta tudo). Os passos 2 e 3 abaixo são a versão manual.
+
 ## 1. Instalar os programas
 1. **Node.js 22 LTS** — https://nodejs.org (instalador padrão, marque “Add to PATH”).
 2. **PostgreSQL 16** — https://www.postgresql.org/download/windows/ (instalador EDB). Anote a senha do usuário `postgres`.
