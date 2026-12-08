@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useReveal, useInView, useCountUp, useTypewriter, reducedMotion, isDesktop } from './motion.js';
 import './landing.css';
 
-const ENTRAR_URL = '/'; // o sistema abre o login quando não há sessão
+const ENTRAR_URL = '/entrar'; // tela de login
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 
 /* ---------- ícones (traço regular, 24px) ---------- */

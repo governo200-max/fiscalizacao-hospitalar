@@ -86,6 +86,7 @@ export default function App() {
   // apresentação pública do sistema (sem login, sem dados)
   if (loc.pathname === '/apresentacao') return <Landing />;
   if (!ready) return <Loading />;
-  if (!user) return <Login />;
+  // sem sessão: a raiz mostra a apresentação; /entrar e qualquer outro endereço abrem o login
+  if (!user) return loc.pathname === '/' ? <Landing /> : <Login />;
   return user.mustChangePassword ? <ForcePassword /> : <Shell />;
 }
